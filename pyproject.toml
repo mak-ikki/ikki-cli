@@ -28,3 +28,6 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: marks tests that require a live vLLM endpoint (deselect with '-m \"not integration\"')",
+]
