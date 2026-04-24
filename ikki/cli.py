@@ -39,9 +39,40 @@ def version_cmd() -> None:
 
 
 @app.command()
-def chat(message: str = typer.Argument(..., help="Message to send to the LLM")) -> None:
-    """Send a message to the configured LLM and print the response."""
-    typer.echo(f"Would send: {message}")
+def chat(
+    message: str | None = typer.Option(
+        None, "--message", "-m", help="Single message to send (interactive mode otherwise)",
+    ),
+    agent: str = typer.Option(
+        "aniki", "--agent", "-a", help="Agent name to use for the chat",
+    ),
+) -> None:
+    """Start an interactive chat session with the configured LLM.
+
+    In interactive mode (default), type messages and receive responses.
+    Use ``/exit`` or ``/quit`` to end the session.
+
+    For single-shot usage, provide ``--message``.
+    """
+    from ikki.chat.command import create_chat_command
+
+    typer.echo(f"Chatting with agent: {agent}")
+
+    try:
+        cmd = create_chat_command(agent_name=agent)
+    except SystemExit:
+        raise
+    except Exception as exc:
+        typer.echo(f"Error starting chat: {exc}", err=True)
+        raise SystemExit(1)
+
+    try:
+        cmd.run(message=message)
+    except SystemExit:
+        raise
+    except Exception as exc:
+        typer.echo(f"Chat error: {exc}", err=True)
+        raise SystemExit(1)
 
 
 @app.command()
