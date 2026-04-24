@@ -45,9 +45,53 @@ def chat(message: str = typer.Argument(..., help="Message to send to the LLM")) 
 
 
 @app.command()
-def ingest(path: str = typer.Argument(..., help="Path to the file to ingest")) -> None:
-    """Ingest a file for later querying."""
-    typer.echo(f"Would ingest: {path}")
+def ingest(
+    path: str = typer.Argument(..., help="Path to the directory of source markdown files"),
+    output: str = typer.Option("wiki", "--output", "-o", help="Output directory for wiki pages"),
+    verbose: bool = typer.Option(False, "--verbose", "-V", help="Enable verbose/debug output"),
+    max_tokens: int = typer.Option(4096, help="Max tokens for LLM response"),
+    temperature: float = typer.Option(0.3, help="LLM sampling temperature"),
+) -> None:
+    """Ingest markdown source files and compile them into a structured wiki.
+
+    Scans the given directory for .md files, sends them to the configured LLM
+    for synthesis, and writes structured wiki pages to the output directory.
+    """
+    from ikki.config import Config
+    from ikki.wiki.ingest import Ingestor
+
+    if verbose:
+        import logging
+
+        logging.basicConfig(level=logging.DEBUG, format="%(levelname)s %(name)s: %(message)s")
+
+    typer.echo(f"Ingesting sources from: {path}")
+
+    config = Config.load()
+    ingestor = Ingestor(
+        source_dir=path,
+        output_dir=output,
+        config=config,
+        verbose=verbose,
+    )
+
+    try:
+        result = ingestor.run(max_tokens=max_tokens, temperature=temperature)
+        if result.error:
+            typer.echo(f"Error: {result.error}", err=True)
+            raise SystemExit(1)
+
+        typer.echo(f"Scanned {result.sources_scanned} source file(s)")
+        typer.echo(f"Wrote {result.pages_written} wiki page(s) to {output}/")
+        for page_name, page_path in sorted(result.pages.items()):
+            typer.echo(f"  - {page_name} → {page_path}")
+
+    except FileNotFoundError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise SystemExit(1)
+    except NotADirectoryError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise SystemExit(1)
 
 
 def run() -> None:
