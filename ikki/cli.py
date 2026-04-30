@@ -26,8 +26,17 @@ def main(
         typer.echo(f"ikki, version {__version__}")
         raise typer.Exit(0)
     if ctx.invoked_subcommand is None:
-        typer.echo(ctx.get_help())
-        raise typer.Exit(0)
+        # No subcommand — launch the TUI
+        try:
+            from ikki.tui.app import IkkiTUI
+
+            IkkiTUI().run()
+        except KeyboardInterrupt:
+            raise typer.Exit(0)
+        except Exception as exc:
+            typer.echo(f"Error starting TUI: {exc}", err=True)
+            raise typer.Exit(1)
+        return
     ctx.ensure_object(dict)
     ctx.obj["verbose"] = verbose
 

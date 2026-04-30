@@ -1,0 +1,115 @@
+{
+  "id": "conv-20260429-215615-a93f",
+  "name": "hi",
+  "created_at": "2026-04-29T21:56:15.804999+00:00",
+  "messages": [
+    {
+      "role": "user",
+      "content": "hi"
+    },
+    {
+      "role": "assistant",
+      "content": "Hello world"
+    },
+    {
+      "role": "user",
+      "content": "test message"
+    },
+    {
+      "role": "assistant",
+      "content": "ok"
+    },
+    {
+      "role": "user",
+      "content": "are you there?"
+    },
+    {
+      "role": "assistant",
+      "content": "yes"
+    },
+    {
+      "role": "assistant",
+      "content": "Once, upon a time"
+    },
+    {
+      "role": "assistant",
+      "content": "Hello world"
+    },
+    {
+      "role": "user",
+      "content": "first message"
+    },
+    {
+      "role": "assistant",
+      "content": "first-responsemore-text"
+    },
+    {
+      "role": "user",
+      "content": "second message"
+    },
+    {
+      "role": "assistant",
+      "content": "first-response"
+    },
+    {
+      "role": "assistant",
+      "content": "Error: LLM unavailable"
+    },
+    {
+      "role": "assistant",
+      "content": "Error: Something broke"
+    },
+    {
+      "role": "assistant",
+      "content": "Error: crash test"
+    },
+    {
+      "role": "user",
+      "content": "msg1"
+    },
+    {
+      "role": "assistant",
+      "content": "response1"
+    },
+    {
+      "role": "user",
+      "content": "msg2"
+    },
+    {
+      "role": "assistant",
+      "content": "response2"
+    },
+    {
+      "role": "user",
+      "content": "hello"
+    },
+    {
+      "role": "assistant",
+      "content": "reply"
+    },
+    {
+      "role": "user",
+      "content": "how are you"
+    },
+    {
+      "role": "assistant",
+      "content": "reply"
+    },
+    {
+      "role": "assistant",
+      "content": "No agents available. Please configure an agent."
+    },
+    {
+      "role": "assistant",
+      "content": "Error: No module named 'ikki.agents'"
+    },
+    {
+      "role": "user",
+      "content": "test message"
+    },
+    {
+      "role": "assistant",
+      "content": "Error: No module named 'ikki.agents'"
+    }
+  ]
+}

@@ -1,0 +1,464 @@
+"""Custom widgets for the ikki TUI three-panel layout."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from rich.text import Text
+from textual.containers import VerticalScroll
+from textual.messages import Message
+from textual.widget import Widget
+from textual.reactive import reactive
+from textual.widgets import Input, Markdown, MarkdownViewer
+
+from ikki.tui.conversation_store import ConversationMeta
+
+logger = logging.getLogger(__name__)
+
+
+class StatusBar(Widget):
+    """Status bar showing agent, model, and connection state.
+
+    Renders:  agent | model @ url | status
+
+    Lazily imports Config and AgentRegistry in on_mount so the widget
+    renders even when those modules are unavailable.
+
+    Reactive connection_status transitions:
+        - "idle"     — initial or between requests
+        - "streaming" — while a response is being generated
+        - "error"    — persists after streaming failure
+    """
+
+    DEFAULT_CLASSES = "status-bar"
+
+    connection_status: reactive[str] = reactive("idle")
+
+    def __init__(self) -> None:
+        super().__init__(id="status-bar")
+        self._agent_name: str = "—"
+        self._model_name: str = "—"
+        self._model_url: str = "—"
+
+    def on_mount(self) -> None:
+        """Lazy-load Config and AgentRegistry for status bar info."""
+        # Load config for model/url
+        try:
+            from ikki.config import Config
+
+            config = Config.load()
+            self._model_name = config.model_name
+            self._model_url = config.model_url
+        except ImportError:
+            logger.debug("Config not available for status bar, using defaults")
+        except Exception:
+            logger.debug("Failed to load config for status bar", exc_info=True)
+
+        # Load agent registry for agent name
+        try:
+            from ikki.agents.registry import AgentRegistry
+
+            registry = AgentRegistry()
+            names = registry.discover() or registry.list()
+            if names:
+                self._agent_name = names[0]
+        except ImportError:
+            logger.debug("AgentRegistry not available for status bar")
+        except Exception:
+            logger.debug("Failed to load agent name for status bar", exc_info=True)
+
+        self.refresh()
+
+    def render(self) -> Text:
+        """Render status bar: agent | model @ url | status."""
+        # Style the connection status based on state
+        status_text = self.connection_status
+        if status_text == "streaming":
+            status_str = "[green]● streaming[/]"
+        elif status_text == "error":
+            status_str = "[red]● error[/]"
+        else:
+            status_str = "[grey]○ idle[/]"
+
+        parts = f"{self._agent_name} | {self._model_name} @ {self._model_url} | {status_str}"
+        return Text.from_markup(parts)
+
+
+class WikiPageSelected(Message):
+    """Posted when the user selects a wiki page from the Sidebar."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__()
+        self.path = path
+
+
+class Sidebar(Widget):
+    """Left sidebar panel with Agents section, conversation list, and Wiki navigation.
+
+    Displays a list of available agents from the AgentRegistry, a list of
+    conversations with active indicator, and a Wiki section placeholder.
+    Uses lazy import so the sidebar renders even if the agents module is
+    not yet available.
+
+    Key bindings:
+        Ctrl+N — New conversation
+        Up/Down — Navigate conversation list
+        Enter — Switch to selected conversation
+    """
+
+    DEFAULT_CLASSES = "sidebar"
+
+    BINDINGS = [
+        ("ctrl+n", "new_conversation", "New"),
+        ("up", "prev_conversation", "Up"),
+        ("down", "next_conversation", "Down"),
+        ("enter", "switch_conversation", "Switch"),
+    ]
+
+    can_focus = True
+
+    def __init__(self) -> None:
+        super().__init__(id="sidebar")
+        self._agent_names: list[str] = []
+        self._conversations: list[ConversationMeta] = []
+        self._wiki_pages: list[dict] = []  # [{"title": str, "path": Path}]
+        self._active_conv_index: int = -1
+        self._load_agents()
+        self._load_wiki_pages()
+
+    # ------------------------------------------------------------------
+    # Loading helpers
+    # ------------------------------------------------------------------
+
+    def _load_agents(self) -> None:
+        """Load agent names from AgentRegistry via lazy import."""
+        try:
+            from ikki.agents.registry import AgentRegistry
+
+            registry = AgentRegistry()
+            self._agent_names = registry.discover() or registry.list()
+        except ImportError:
+            # agents module not available yet — show empty list
+            logger.debug("AgentRegistry not available, sidebar will show no agents")
+            self._agent_names = []
+        except Exception:
+            logger.debug("Failed to load agents for sidebar", exc_info=True)
+            self._agent_names = []
+
+    def _load_wiki_pages(self) -> None:
+        """Load wiki page titles from WIKI_DIR via lazy import."""
+        try:
+            from ikki.chat.context import WIKI_DIR, load_wiki_page
+        except ImportError:
+            logger.debug("wiki context not available, sidebar will show no wiki pages")
+            self._wiki_pages = []
+            return
+
+        pages: list[dict] = []
+        if WIKI_DIR and WIKI_DIR.is_dir():
+            for md_path in sorted(WIKI_DIR.glob("*.md")):
+                page = load_wiki_page(md_path)
+                if page is not None:
+                    pages.append({"title": page["title"], "path": md_path})
+        self._wiki_pages = pages
+
+    @property
+    def _total_items(self) -> int:
+        """Total navigable items (conversations + wiki pages)."""
+        return len(self._conversations) + len(self._wiki_pages)
+
+    def refresh_conversations(self) -> None:
+        """Refresh the conversation list from the store.
+
+        Gets the store from the app, updates the conversation list,
+        syncs the active index to match the current conversation,
+        and reloads wiki pages to pick up any new ones.
+        """
+        from ikki.tui.app import IkkiTUI
+
+        if not isinstance(self.app, IkkiTUI):
+            return
+
+        self._conversations = self.app._store.list()
+
+        # Find index matching the active conversation ID
+        active_id = getattr(self.app, "_active_conversation_id", None)
+        self._active_conv_index = -1
+        if active_id:
+            for i, conv in enumerate(self._conversations):
+                if conv.id == active_id:
+                    self._active_conv_index = i
+                    break
+
+        # Reload wiki pages on every refresh
+        self._load_wiki_pages()
+
+        self.refresh()
+
+    def render(self) -> Text:
+        """Render the sidebar content as styled text."""
+        lines = ["ikki Agents"]
+        lines.append("─" * 20)
+
+        if self._agent_names:
+            for name in self._agent_names:
+                lines.append(f"  › {name}")
+        else:
+            lines.append("  (no agents)")
+
+        lines.append("")
+        lines.append("Conversations")
+        lines.append("─" * 20)
+
+        if self._conversations:
+            for i, conv in enumerate(self._conversations):
+                if i == self._active_conv_index:
+                    prefix = "▸ "
+                else:
+                    prefix = "  "
+                # Truncate name if it's too long for sidebar
+                name = conv.name[:25] if len(conv.name) > 25 else conv.name
+                count = conv.message_count
+                lines.append(f"{prefix}{name} ({count} messages)")
+        else:
+            lines.append("  (no conversations)")
+
+        lines.append("")
+        lines.append("Wiki")
+        lines.append("─" * 20)
+
+        if self._wiki_pages:
+            num_convs = len(self._conversations)
+            for i, page in enumerate(self._wiki_pages):
+                idx = num_convs + i
+                if idx == self._active_conv_index:
+                    prefix = "▸ "
+                else:
+                    prefix = "  "
+                title = page["title"]
+                if len(title) > 22:
+                    title = title[:20] + ".."
+                lines.append(f"{prefix}{title}")
+        else:
+            lines.append("  (no wiki pages)")
+
+        return Text("\n".join(lines))
+
+    # ------------------------------------------------------------------
+    # Key bindings — conversation navigation
+    # ------------------------------------------------------------------
+
+    def action_new_conversation(self) -> None:
+        """Create a new conversation (Ctrl+N)."""
+        from ikki.tui.app import IkkiTUI
+
+        if isinstance(self.app, IkkiTUI):
+            self.app.new_conversation()
+
+    def action_prev_conversation(self) -> None:
+        """Navigate up in the conversation + wiki page list."""
+        if not self._total_items:
+            return
+        if self._active_conv_index > 0:
+            self._active_conv_index -= 1
+            self.refresh()
+        elif self._active_conv_index < 0:
+            # No selection yet — select last item
+            self._active_conv_index = self._total_items - 1
+            self.refresh()
+
+    def action_next_conversation(self) -> None:
+        """Navigate down in the conversation + wiki page list."""
+        if not self._total_items:
+            return
+        if self._active_conv_index < self._total_items - 1:
+            self._active_conv_index += 1
+            self.refresh()
+
+    def action_switch_conversation(self) -> None:
+        """Switch to the selected item (Enter).
+
+        If the index is in the conversation range, switch conversation.
+        If the index is in the wiki range, post WikiPageSelected to the app.
+        """
+        if self._active_conv_index < 0:
+            return
+        from ikki.tui.app import IkkiTUI
+
+        if not isinstance(self.app, IkkiTUI):
+            return
+
+        num_convs = len(self._conversations)
+        if self._active_conv_index < num_convs:
+            # It's a conversation
+            conv = self._conversations[self._active_conv_index]
+            self.app.switch_conversation(conv.id)
+        else:
+            # It's a wiki page
+            wiki_idx = self._active_conv_index - num_convs
+            if 0 <= wiki_idx < len(self._wiki_pages):
+                page = self._wiki_pages[wiki_idx]
+                self.post_message(WikiPageSelected(page["path"]))
+
+
+class Prompt(Markdown):
+    """Markdown widget for user (prompt) messages."""
+
+    DEFAULT_CLASSES = "prompt"
+
+
+class Response(Markdown):
+    """Markdown widget for assistant (response) messages."""
+
+    DEFAULT_CLASSES = "response"
+
+
+class ChatPanel(Widget):
+    """Center chat panel with VerticalScroll of Markdown widgets.
+
+    Displays conversation history as individual Prompt and Response
+    Markdown widgets inside a scrollable container. Provides methods
+    for adding messages and streaming assistant responses.
+    """
+
+    DEFAULT_CLASSES = "chat-panel"
+
+    def __init__(self) -> None:
+        super().__init__(id="chat-panel")
+
+    def compose(self):
+        """Yield the scrollable chat log container and welcome message."""
+        yield VerticalScroll(id="chat-log")
+
+    def on_mount(self) -> None:
+        """Display welcome message on mount."""
+        chat_log = self.query_one("#chat-log", VerticalScroll)
+        welcome = Prompt("ikki — talk to your local LLM")
+        chat_log.mount(welcome)
+
+    def add_user_message(self, text: str) -> Prompt:
+        """Create and mount a user prompt message.
+
+        Args:
+            text: The user message text.
+
+        Returns:
+            The mounted Prompt widget.
+        """
+        prompt = Prompt(text)
+        chat_log = self.query_one("#chat-log", VerticalScroll)
+        chat_log.mount(prompt)
+        chat_log.scroll_end(animate=False)
+        return prompt
+
+    def add_assistant_message(self) -> Response:
+        """Create and mount an empty assistant response for streaming.
+
+        Returns:
+            The mounted Response widget, ready for `.update()` calls
+            during streaming.
+        """
+        response = Response("")
+        chat_log = self.query_one("#chat-log", VerticalScroll)
+        chat_log.mount(response)
+        chat_log.scroll_end(animate=False)
+        return response
+
+    def clear(self) -> None:
+        """Reset the chat log and mount a fresh welcome message."""
+        chat_log = self.query_one("#chat-log", VerticalScroll)
+        # Unmount all children (reverse order for safety)
+        for child in reversed(list(chat_log.children)):
+            child.remove()
+        # Mount welcome message
+        welcome = Prompt("ikki — talk to your local LLM")
+        chat_log.mount(welcome)
+
+    def restore_history(self, messages: list[dict]) -> None:
+        """Restore conversation history from a list of message dicts.
+
+        Clears the chat and re-mounts user/assistant widgets from the
+        provided message list, then scrolls to the end.
+
+        Args:
+            messages: List of {"role": "user"|"assistant", "content": "..."} dicts.
+        """
+        self.clear()
+        chat_log = self.query_one("#chat-log", VerticalScroll)
+        for msg in messages:
+            role = msg.get("role", "")
+            content = msg.get("content", "")
+            if role == "user":
+                self.add_user_message(content)
+            elif role == "assistant":
+                # Directly mount a pre-filled Response (not add_assistant_message
+                # which creates an empty one for streaming)
+                response = Response(content)
+                chat_log.mount(response)
+        chat_log.scroll_end(animate=False)
+
+
+class WikiPanel(Widget):
+    """Panel for displaying wiki page content via MarkdownViewer.
+
+    Composes a MarkdownViewer that renders the full markdown body of
+    a selected wiki page.
+    """
+
+    DEFAULT_CLASSES = "wiki-panel"
+
+    def __init__(self) -> None:
+        super().__init__(id="wiki-panel")
+        self._viewer: MarkdownViewer | None = None
+
+    def compose(self):
+        """Yield the markdown viewer for wiki content."""
+        viewer = MarkdownViewer("", id="wiki-viewer")
+        self._viewer = viewer
+        yield viewer
+
+    def load_page(self, body: str) -> None:
+        """Load and render markdown content in the viewer.
+
+        Args:
+            body: The full markdown text of the wiki page.
+        """
+        if self._viewer is not None:
+            self._viewer.markdown = body
+            # Scroll to top after loading new content
+            self._viewer.scroll_y = 0
+
+
+class InputPanel(Widget):
+    """Bottom input panel with message input field.
+
+    Provides a text input for composing messages to the active agent.
+    """
+
+    DEFAULT_CLASSES = "input-panel"
+
+    BINDINGS = [("escape", "focus_input", "Focus")]
+
+    def __init__(self) -> None:
+        super().__init__(id="input-panel")
+
+    def compose(self):
+        """Yield the message input widget."""
+        yield Input(
+            placeholder="Type a message...",
+            id="message-input",
+        )
+
+    def action_focus_input(self) -> None:
+        """Focus the message input field."""
+        self.query_one("#message-input", Input).focus()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        """Handle Enter key submission — forward text to the app."""
+        text = event.value.strip()
+        if not text:
+            return
+        # Clear the input immediately
+        self.query_one("#message-input", Input).value = ""
+        # Delegate to the app for message handling and streaming
+        self.app.send_message(text)

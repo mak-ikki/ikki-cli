@@ -1,0 +1,119 @@
+/* ikki.fr dark theme for Textual TUI */
+
+/* --- Color palette --- */
+/* Deep navy:   #071A1A — background, sidebar, header */
+/* Mint green:  #E1FECF — accent, highlights, active states */
+/* Warm cream:  #FAF9F6 — panel backgrounds */
+/* White:       #FFFFFF — primary text */
+
+Screen {
+    background: #071A1A;
+}
+
+/* --- Status bar (top, 1 line) --- */
+#status-bar {
+    dock: top;
+    height: 1;
+    background: #071A1A;
+    color: #E1FECF;
+    border-bottom: solid #E1FECF;
+    padding: 0 1;
+    content-align: center middle;
+}
+
+/* --- Sidebar (left, 30 columns) --- */
+#sidebar {
+    dock: left;
+    width: 30;
+    background: #071A1A;
+    color: #FFFFFF;
+    border-right: solid #E1FECF;
+    padding: 1;
+}
+
+/* --- Chat panel (center, fills remaining) --- */
+#content-switcher {
+    height: 100%;
+    width: 100%;
+}
+
+#chat-panel {
+    background: #FAF9F6;
+    color: #071A1A;
+    height: 100%;
+}
+
+#chat-log {
+    background: transparent;
+    color: #071A1A;
+    height: 100%;
+    padding: 1;
+    border: none;
+}
+
+/* Prompt — user messages */
+.prompt {
+    background: #E8E4D4;
+    color: #071A1A;
+    margin: 0 0 1 20;
+    padding: 1;
+    border: solid #C8C4B4;
+}
+
+/* Response — assistant messages */
+.response {
+    background: transparent;
+    color: #071A1A;
+    margin: 0 20 1 0;
+    padding: 1;
+}
+
+/* --- Wiki panel --- */
+#wiki-panel {
+    background: #FAF9F6;
+    color: #071A1A;
+}
+
+#wiki-viewer {
+    background: transparent;
+    color: #071A1A;
+    padding: 1;
+}
+
+/* MarkdownViewer inside wiki panel */
+MarkdownViewer {
+    background: transparent;
+    color: #071A1A;
+}
+
+/* --- Input panel (bottom, 3 lines) --- */
+#input-panel {
+    dock: bottom;
+    height: 3;
+    background: #071A1A;
+    color: #FFFFFF;
+    padding: 0 1;
+    border-top: solid #E1FECF;
+}
+
+#input-panel Input {
+    width: 100%;
+}
+
+#message-input {
+    background: transparent;
+    color: #FFFFFF;
+    border: solid #E1FECF;
+}
+
+#message-input:focus {
+    border: solid #E1FECF;
+    color: #E1FECF;
+}
+
+/* --- Footer --- */
+Footer {
+    background: #071A1A;
+    color: #E1FECF;
+    border-top: solid #E1FECF;
+}
