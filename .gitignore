@@ -32,3 +32,6 @@ tmp/
 *.egg
 .pytest_cache/
 .mypy_cache/
+
+# ── GSD baseline (auto-generated) ──
+.mcp.json
