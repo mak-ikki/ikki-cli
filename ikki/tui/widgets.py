@@ -197,52 +197,56 @@ class Sidebar(Widget):
 
     def render(self) -> Text:
         """Render the sidebar content as styled text."""
-        lines = ["ikki Agents"]
-        lines.append("─" * 20)
+        from rich.text import Text
+
+        text = Text()
+
+        # Header
+        text.append("ikki Agents\n", style="bold #E1FECF")
+        text.append("─" * 20 + "\n", style="#E1FECF")
 
         if self._agent_names:
             for name in self._agent_names:
-                lines.append(f"  › {name}")
+                text.append(f"  › {name}\n", style="#FFFFFF")
         else:
-            lines.append("  (no agents)")
+            text.append("  (no agents)\n", style="dim #888888")
 
-        lines.append("")
-        lines.append("Conversations")
-        lines.append("─" * 20)
+        text.append("\n")
+        text.append("Conversations\n", style="bold #E1FECF")
+        text.append("─" * 20 + "\n", style="#E1FECF")
 
         if self._conversations:
             for i, conv in enumerate(self._conversations):
-                if i == self._active_conv_index:
-                    prefix = "▸ "
-                else:
-                    prefix = "  "
-                # Truncate name if it's too long for sidebar
                 name = conv.name[:25] if len(conv.name) > 25 else conv.name
                 count = conv.message_count
-                lines.append(f"{prefix}{name} ({count} messages)")
+                if i == self._active_conv_index:
+                    text.append(f"▸ {name}", style="bold #E1FECF")
+                    text.append(f" ({count} messages)\n", style="#E1FECF")
+                else:
+                    text.append(f"  {name}", style="#FFFFFF")
+                    text.append(f" ({count} messages)\n", style="dim #888888")
         else:
-            lines.append("  (no conversations)")
+            text.append("  (no conversations)\n", style="dim #888888")
 
-        lines.append("")
-        lines.append("Wiki")
-        lines.append("─" * 20)
+        text.append("\n")
+        text.append("Wiki\n", style="bold #E1FECF")
+        text.append("─" * 20 + "\n", style="#E1FECF")
 
         if self._wiki_pages:
             num_convs = len(self._conversations)
             for i, page in enumerate(self._wiki_pages):
                 idx = num_convs + i
-                if idx == self._active_conv_index:
-                    prefix = "▸ "
-                else:
-                    prefix = "  "
                 title = page["title"]
                 if len(title) > 22:
                     title = title[:20] + ".."
-                lines.append(f"{prefix}{title}")
+                if idx == self._active_conv_index:
+                    text.append(f"▸ {title}\n", style="bold #E1FECF")
+                else:
+                    text.append(f"  {title}\n", style="#FFFFFF")
         else:
-            lines.append("  (no wiki pages)")
+            text.append("  (no wiki pages)\n", style="dim #888888")
 
-        return Text("\n".join(lines))
+        return text
 
     # ------------------------------------------------------------------
     # Key bindings — conversation navigation
@@ -280,6 +284,7 @@ class Sidebar(Widget):
 
         If the index is in the conversation range, switch conversation.
         If the index is in the wiki range, post WikiPageSelected to the app.
+        Returns focus to the message input after switching.
         """
         if self._active_conv_index < 0:
             return
@@ -293,6 +298,8 @@ class Sidebar(Widget):
             # It's a conversation
             conv = self._conversations[self._active_conv_index]
             self.app.switch_conversation(conv.id)
+            # Return focus to input
+            self.app.call_after_refresh(self.app._focus_message_input)
         else:
             # It's a wiki page
             wiki_idx = self._active_conv_index - num_convs
@@ -305,6 +312,10 @@ class Prompt(Markdown):
     """Markdown widget for user (prompt) messages."""
 
     DEFAULT_CLASSES = "prompt"
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self._is_welcome = text == "ikki — talk to your local LLM"
 
 
 class Response(Markdown):

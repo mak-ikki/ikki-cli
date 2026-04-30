@@ -46,6 +46,7 @@ class IkkiTUI(App):
 
     BINDINGS = [
         ("q", "quit", "Quit"),
+        ("ctrl+c", "quit", "Quit"),
         ("tab", "focus_next", "Tab"),
         ("shift+tab", "focus_prev", "Shift+Tab"),
     ]
@@ -326,6 +327,9 @@ class IkkiTUI(App):
 
         for child in chat_log.children:
             if isinstance(child, Prompt):
+                # Skip welcome message — it's not a real user message
+                if child.source == "ikki — talk to your local LLM":
+                    continue
                 history.append({"role": "user", "content": child.source})
             elif isinstance(child, Response):
                 # Skip empty responses (streaming placeholder)

@@ -225,8 +225,8 @@ class TestStreamingSubmission:
             # Build history
             history = app._build_history()
 
-            # Welcome prompt + 2 user + 1 assistant
-            assert len(history) == 4
+            # 2 user + 1 assistant (welcome message is excluded)
+            assert len(history) == 3
             # Check roles are correct for our added messages
             roles = [h["role"] for h in history]
             assert "user" in roles
@@ -247,8 +247,7 @@ class TestStreamingSubmission:
 
             history = app._build_history()
 
-            # Only welcome prompt + user "Hello" should appear
-            # Empty response should be skipped
+            # Only user "Hello" should appear (welcome excluded, empty response skipped)
             assistant_msgs = [h for h in history if h["role"] == "assistant"]
             assert len(assistant_msgs) == 0
 

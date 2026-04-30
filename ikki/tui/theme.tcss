@@ -38,52 +38,63 @@ Screen {
 }
 
 #chat-panel {
-    background: #FAF9F6;
-    color: #071A1A;
+    background: #1a2e2e;
+    color: #FAF9F6;
     height: 100%;
 }
 
 #chat-log {
     background: transparent;
-    color: #071A1A;
+    color: #FAF9F6;
     height: 100%;
     padding: 1;
     border: none;
 }
 
-/* Prompt — user messages */
+/* Prompt — user messages (right-aligned, cream) */
 .prompt {
     background: #E8E4D4;
     color: #071A1A;
     margin: 0 0 1 20;
-    padding: 1;
-    border: solid #C8C4B4;
+    padding: 0 1;
+    border: none;
+    width: auto;
+}
+
+/* Welcome message — centered, muted */
+.prompt:first-child {
+    background: transparent;
+    color: #E1FECF;
+    text-align: center;
+    margin: 0;
+    padding: 1 0;
+    opacity: 0.7;
 }
 
 /* Response — assistant messages */
 .response {
     background: transparent;
-    color: #071A1A;
+    color: #FAF9F6;
     margin: 0 20 1 0;
-    padding: 1;
+    padding: 0 1;
 }
 
 /* --- Wiki panel --- */
 #wiki-panel {
-    background: #FAF9F6;
-    color: #071A1A;
+    background: #1a2e2e;
+    color: #FAF9F6;
 }
 
 #wiki-viewer {
     background: transparent;
-    color: #071A1A;
+    color: #FAF9F6;
     padding: 1;
 }
 
 /* MarkdownViewer inside wiki panel */
 MarkdownViewer {
     background: transparent;
-    color: #071A1A;
+    color: #FAF9F6;
 }
 
 /* --- Input panel (bottom, 3 lines) --- */
