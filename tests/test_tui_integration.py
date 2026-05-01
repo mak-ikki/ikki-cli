@@ -219,7 +219,8 @@ class TestStatusBar:
             assert status_bar.connection_status == "idle"
             with patch.object(app, "_stream_response", return_value=None):
                 app.send_message("test")
-            assert status_bar.connection_status == "streaming"
+            # Status transitions: idle → thinking (before first token)
+            assert status_bar.connection_status == "thinking"
 
 
 # ---------------------------------------------------------------------------

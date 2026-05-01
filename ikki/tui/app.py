@@ -351,8 +351,10 @@ class IkkiTUI(App):
         chat_panel = self.query_one(ChatPanel)
         chat_panel.add_user_message(text)
 
-        # Create empty assistant response widget for streaming
+        # Create empty assistant response widget for streaming with thinking indicator
         response_widget = chat_panel.add_assistant_message()
+        # Show thinking indicator immediately
+        self.call_after_refresh(lambda: response_widget.update("⠋ "))
 
         # Build conversation history on UI thread (not worker thread!)
         history = self._build_history()
@@ -362,10 +364,10 @@ class IkkiTUI(App):
             history, response_widget
         )
 
-        # Update status bar to streaming
+        # Update status bar to thinking (shows animated dots while waiting for first token)
         try:
             status_bar = self.query_one(StatusBar)
-            status_bar.connection_status = "streaming"
+            status_bar.connection_status = "thinking"
         except Exception:
             pass
 
@@ -428,11 +430,16 @@ class IkkiTUI(App):
 
             # Stream response chunks
             accumulated: str = ""
+            first_token = True
             logger.debug("Streaming worker: starting agent.run_stream")
             for chunk in agent.run_stream(history):
+                if first_token:
+                    # First token arrived — switch from thinking to streaming
+                    self.call_from_thread(self._set_streaming_status)
+                    first_token = False
                 accumulated += chunk
                 self.call_from_thread(
-                    response_widget.update, accumulated + "\n"
+                    response_widget.update, accumulated
                 )
             logger.debug("Streaming worker: got %d chars", len(accumulated))
 
@@ -454,6 +461,14 @@ class IkkiTUI(App):
         try:
             status_bar = self.query_one(StatusBar)
             status_bar.connection_status = "error"
+        except Exception:
+            pass
+
+    def _set_streaming_status(self) -> None:
+        """Set the status bar to streaming state (UI thread only)."""
+        try:
+            status_bar = self.query_one(StatusBar)
+            status_bar.connection_status = "streaming"
         except Exception:
             pass
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from io import StringIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from typer.testing import CliRunner
@@ -63,12 +63,12 @@ class TestHelpAndDefaults:
     """Tests for help output and default callback behavior."""
 
     def test_no_subcommand_shows_help(self, runner: CliRunner) -> None:
-        """Running without subcommands prints help and exits 0."""
-        result = runner.invoke(app, [])
+        """Running without subcommands launches the TUI (mocked)."""
+        mock_tui = MagicMock()
+        with patch("ikki.tui.app.IkkiTUI", mock_tui):
+            result = runner.invoke(app, [])
         assert result.exit_code == 0
-        assert "Usage:" in result.stdout
-        assert "chat" in result.stdout
-        assert "ingest" in result.stdout
+        mock_tui.assert_called_once()
 
     def test_help_flag(self, runner: CliRunner) -> None:
         """--help prints help and exits 0."""
@@ -80,7 +80,8 @@ class TestHelpAndDefaults:
 
     def test_verbose_flag_accepted(self, runner: CliRunner) -> None:
         """--verbose flag does not cause an error on the main command."""
-        result = runner.invoke(app, ["--verbose"])
+        with patch("ikki.tui.app.IkkiTUI"):
+            result = runner.invoke(app, ["--verbose"])
         assert result.exit_code == 0
 
 
@@ -93,8 +94,19 @@ class TestPlaceholderCommands:
 
     def test_chat_command_single_shot(self, runner: CliRunner) -> None:
         """chat command with --message sends the message via the agent."""
-        result = runner.invoke(app, ["chat", "--message", "hello world"])
+        mock_agent = MagicMock()
+        mock_agent.run_stream.return_value = iter(["Hello", " world!"])
+        mock_agent.system_prompt = "test agent"
+        with patch(
+            "ikki.chat.command.AgentRegistry",
+            return_value=MagicMock(
+                discover=lambda: ["aniki"],
+                get=lambda name: mock_agent,
+            ),
+        ):
+            result = runner.invoke(app, ["chat", "--message", "hello world"])
         assert "Chatting with agent" in result.output
+        assert "Hello world!" in result.output
 
     def test_chat_command_no_args(self) -> None:
         """chat command without arguments enters interactive mode."""

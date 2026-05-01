@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
+from typing import TYPE_CHECKING
+
 from rich.text import Text
 from textual.containers import VerticalScroll
 from textual.messages import Message
@@ -13,11 +16,14 @@ from textual.widgets import Input, Markdown, MarkdownViewer
 
 from ikki.tui.conversation_store import ConversationMeta
 
+if TYPE_CHECKING:
+    from textual.timer import Timer
+
 logger = logging.getLogger(__name__)
 
 
 class StatusBar(Widget):
-    """Status bar showing agent, model, and connection state.
+    """Status bar showing agent, model, connection state, and thinking indicator.
 
     Renders:  agent | model @ url | status
 
@@ -25,9 +31,10 @@ class StatusBar(Widget):
     renders even when those modules are unavailable.
 
     Reactive connection_status transitions:
-        - "idle"     — initial or between requests
+        - "idle"      — initial or between requests
+        - "thinking"  — waiting for first token (animated dots)
         - "streaming" — while a response is being generated
-        - "error"    — persists after streaming failure
+        - "error"     — persists after streaming failure
     """
 
     DEFAULT_CLASSES = "status-bar"
@@ -39,6 +46,8 @@ class StatusBar(Widget):
         self._agent_name: str = "—"
         self._model_name: str = "—"
         self._model_url: str = "—"
+        self._thinking_start: float = 0
+        self._thinking_timer: Timer | None = None
 
     def on_mount(self) -> None:
         """Lazy-load Config and AgentRegistry for status bar info."""
@@ -69,13 +78,32 @@ class StatusBar(Widget):
 
         self.refresh()
 
+    def on_timer(self, timer: Timer) -> None:
+        """Refresh the status bar periodically for animated thinking dots."""
+        self.refresh()
+
+    def watch_connection_status(self, old: str, new: str) -> None:
+        """Start/stop thinking animation when status changes."""
+        if new == "thinking":
+            self._thinking_start = time.time()
+            self._thinking_timer = self.set_interval(
+                0.5, self.refresh, pause_with_app=True
+            )
+        elif self._thinking_timer is not None:
+            self._thinking_timer.stop()
+            self._thinking_timer = None
+
     def render(self) -> Text:
         """Render status bar: agent | model @ url | status."""
         # Style the connection status based on state
-        status_text = self.connection_status
-        if status_text == "streaming":
+        if self.connection_status == "streaming":
             status_str = "[green]● streaming[/]"
-        elif status_text == "error":
+        elif self.connection_status == "thinking":
+            elapsed = time.time() - self._thinking_start
+            seconds = int(elapsed)
+            dots = "." * ((int(elapsed * 2) % 4))
+            status_str = f"[yellow]● thinking{dots} ({seconds}s)[/]"
+        elif self.connection_status == "error":
             status_str = "[red]● error[/]"
         else:
             status_str = "[grey]○ idle[/]"
