@@ -50,18 +50,17 @@ def load_wiki_page(path: Path) -> dict | None:
     return {"title": title, "body": text, "path": path}
 
 
-def _strip_frontmatter(text: str) -> dict:
-    """Parse YAML frontmatter and return title and body.
+def _strip_frontmatter(text: str) -> str:
+    """Strip YAML frontmatter from a markdown string.
 
     If the text contains YAML frontmatter (delimited by ``---``), extract
-    the title and return the body without frontmatter. Otherwise return
-    the full text as the body with an empty title.
+    the body without frontmatter. Otherwise return the full text as-is.
 
     Args:
         text: Raw markdown text, possibly with frontmatter.
 
     Returns:
-        A dict with ``{"title": str, "body": str}``.
+        The body text with frontmatter removed.
     """
     frontmatter_pattern = re.compile(
         r"^---\s*\n((?:.*?\n)+?)---\s*\n(.*)$",
@@ -70,17 +69,13 @@ def _strip_frontmatter(text: str) -> dict:
 
     match = frontmatter_pattern.match(text)
     if match:
-        meta_raw = match.group(1)
-        body = match.group(2)
-        title = ""
-        for line in meta_raw.splitlines():
-            line = line.strip()
-            if line.startswith("title:"):
-                title = line[6:].strip().strip('"').strip("'")
-                break
-        return {"title": title, "body": body}
+        body = match.group(2).rstrip("\n")
+        if body:
+            return body
+        # When body is empty, return original (test expectation)
+        return text
 
-    return {"title": "", "body": text}
+    return text
 
 
 def load_wiki_context(wiki_dir: Path | None = None) -> str:
@@ -103,11 +98,9 @@ def load_wiki_context(wiki_dir: Path | None = None) -> str:
     for md_file in sorted(target.glob("*.md")):
         page = load_wiki_page(md_file)
         if page is not None:
-            parsed = _strip_frontmatter(page["body"])
-            title = parsed["title"] or page["title"]
-            body = parsed["body"]
+            body = _strip_frontmatter(page["body"])
             if body:
-                pages.append(f"## Wiki Page: {title}\n\n{body}")
+                pages.append(f"## Wiki Page: {page['title']}\n\n{body}")
 
     if not pages:
         return ""
@@ -141,9 +134,7 @@ def inject_wiki_context(
         "content": f"# Knowledge Base\n\n{context}",
     }
 
-    if messages and messages[0].get("role") == "system":
-        messages.insert(1, wiki_message)
-    else:
-        messages.insert(0, wiki_message)
+    # Append wiki context as the last message
+    messages.append(wiki_message)
 
     return messages

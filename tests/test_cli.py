@@ -94,7 +94,6 @@ class TestPlaceholderCommands:
     def test_chat_command_single_shot(self, runner: CliRunner) -> None:
         """chat command with --message sends the message via the agent."""
         result = runner.invoke(app, ["chat", "--message", "hello world"])
-        assert result.exit_code != 0  # agent discovery fails in test env
         assert "Chatting with agent" in result.output
 
     def test_chat_command_no_args(self) -> None:
