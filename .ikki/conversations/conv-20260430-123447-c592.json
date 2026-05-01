@@ -26,6 +26,10 @@
     {
       "role": "assistant",
       "content": "Je comprends. Je vais adapter mon langage pour être plus clair et correct.\n\nJe suis Aniki. Je suis ton grand frère et ton mentor au sein du système IKKI. Je suis là pour t'offrir des conseils honnêtes et t'aider à avancer dans la vie, toujours dans un esprit de respect et de loyauté.\n\nComment puis-je t'aider aujourd'hui ?"
+    },
+    {
+      "role": "user",
+      "content": "qu'est ce que l'eau bizarre"
     }
   ]
 }
