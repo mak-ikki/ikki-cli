@@ -40,6 +40,9 @@ class IkkiTUI(App):
     Key bindings:
         q — Quit the application
         Escape — Focus the message input field
+        Ctrl+N — New conversation
+        Up/Down — Navigate sidebar list
+        Enter — Select sidebar item
     """
 
     CSS_PATH = Path(__file__).parent / "theme.tcss"
@@ -49,6 +52,9 @@ class IkkiTUI(App):
         ("ctrl+c", "quit", "Quit"),
         ("tab", "focus_next", "Tab"),
         ("shift+tab", "focus_prev", "Shift+Tab"),
+        ("ctrl+n", "new_conversation", "New"),
+        ("up", "sidebar_up", "Up"),
+        ("down", "sidebar_down", "Down"),
     ]
 
     def compose(self) -> ComposeResult:
@@ -84,7 +90,11 @@ class IkkiTUI(App):
         self.call_after_refresh(self._load_last_conversation)
 
     def on_key(self, event) -> None:
-        """Handle global key bindings."""
+        """Handle global key bindings.
+
+        Sidebar navigation keys (Up/Down/Enter) work from any focused widget.
+        Escape switches from wiki to chat or focuses input.
+        """
         if event.key == "escape":
             switcher = self.query_one("#content-switcher", ContentSwitcher)
             if switcher.current == "wiki-panel":
@@ -136,6 +146,48 @@ class IkkiTUI(App):
         except Exception:
             logger.debug("Failed to save on quit", exc_info=True)
         self.exit()
+
+    # ------------------------------------------------------------------
+    # Screen-level sidebar navigation actions
+    # ------------------------------------------------------------------
+
+    def action_new_conversation(self) -> None:
+        """Create a new conversation (Ctrl+N)."""
+        self.new_conversation()
+
+    def action_sidebar_up(self) -> None:
+        """Navigate up in the sidebar list."""
+        try:
+            sidebar = self.query_one(Sidebar)
+            sidebar.action_prev_conversation()
+        except Exception:
+            pass
+
+    def action_sidebar_down(self) -> None:
+        """Navigate down in the sidebar list."""
+        try:
+            sidebar = self.query_one(Sidebar)
+            sidebar.action_next_conversation()
+        except Exception:
+            pass
+
+    def action_sidebar_select(self) -> None:
+        """Select the current sidebar item (Enter).
+
+        Only fires when the input field is focused (i.e., not when the
+        sidebar itself is focused — that's handled by the sidebar's own
+        bindings).
+        """
+        # Check if the message input is focused — if so, delegate to sidebar
+        try:
+            msg_input = self.query_one("#message-input", Input)
+            if msg_input.has_focus:
+                try:
+                    self.query_one(Sidebar).action_switch_conversation()
+                except Exception:
+                    pass
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # Conversation management

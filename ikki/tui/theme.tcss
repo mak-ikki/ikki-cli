@@ -21,10 +21,10 @@ Screen {
     content-align: center middle;
 }
 
-/* --- Sidebar (left, 30 columns) --- */
+/* --- Sidebar (left, 40 columns) --- */
 #sidebar {
     dock: left;
-    width: 30;
+    width: 40;
     background: #071A1A;
     color: #FFFFFF;
     border-right: solid #E1FECF;
