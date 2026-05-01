@@ -6,9 +6,11 @@ import logging
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
+import httpx
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.settings import ModelSettings
 
 from ikki.config import Config
 
@@ -91,12 +93,22 @@ class BaseAgent:
         except Exception:
             model_name = config.model_name
 
-        # Build OpenAI-compatible model reference
+        # Build OpenAI-compatible model reference.
+        # Reasoning models spend significant time generating chain-of-thought
+        # before producing content — use a generous read timeout (100s).
         self._model = OpenAIChatModel(
             model_name,
             provider=OpenAIProvider(
                 base_url=endpoint_url,
                 api_key="sk-not-needed",
+                http_client=httpx.AsyncClient(
+                    timeout=httpx.Timeout(
+                        connect=10,
+                        read=100,
+                        write=60,
+                        pool=10,
+                    ),
+                ),
             ),
         )
 
@@ -140,7 +152,13 @@ class BaseAgent:
                 prompt_lines.append("Assistant: " + content)
         prompt = "\n\n".join(prompt_lines)
 
-        result = self._agent.run_sync(prompt)
+        # Use model_settings to handle reasoning models:
+        # - max_tokens=2048 gives the model enough budget for reasoning + content
+        # - thinking='low' keeps chain-of-thought brief so content arrives faster
+        result = self._agent.run_sync(
+            prompt,
+            model_settings=ModelSettings(max_tokens=2048, thinking="low"),
+        )
         return result.output
 
     def run_stream(
@@ -171,7 +189,13 @@ class BaseAgent:
                 prompt_lines.append("Assistant: " + content)
         prompt = "\n\n".join(prompt_lines)
 
-        result = self._agent.run_stream_sync(prompt)
+        # Use model_settings to handle reasoning models:
+        # - max_tokens=2048 gives the model enough budget for reasoning + content
+        # - thinking='low' keeps chain-of-thought brief so content arrives faster
+        result = self._agent.run_stream_sync(
+            prompt,
+            model_settings=ModelSettings(max_tokens=2048, thinking="low"),
+        )
         for chunk in result.stream_text(delta=True):
             yield chunk
 

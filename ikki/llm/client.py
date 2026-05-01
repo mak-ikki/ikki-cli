@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, AsyncGenerator
 
+import httpx
 from openai import APIConnectionError, APIStatusError, OpenAI
 
 from ikki.config import Config
@@ -21,12 +22,20 @@ class vLLMClient:
 
     def __init__(self, config: Config) -> None:
         self._config = config
+        # Reasoning models (e.g. Qwen3.6) spend significant time generating
+        # chain-of-thought before producing content. The OpenAI SDK defaults
+        # to a 10s read timeout which is far too short — use 120s to allow
+        # the model to complete reasoning + content.
         self._client = OpenAI(
             base_url=config.model_url,
             api_key=config.api_key if config.api_key else "sk-not-needed",
-            # Disable automatic retries for synchronous chat; we want immediate
-            # feedback on connection failures.
             max_retries=0,
+            timeout=httpx.Timeout(
+                connect=10,
+                read=120,
+                write=60,
+                pool=10,
+            ),
         )
 
     def chat(self, messages: list[dict[str, Any]], **kwargs: Any) -> str:

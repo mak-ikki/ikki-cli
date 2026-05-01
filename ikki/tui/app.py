@@ -354,8 +354,13 @@ class IkkiTUI(App):
         # Create empty assistant response widget for streaming
         response_widget = chat_panel.add_assistant_message()
 
+        # Build conversation history on UI thread (not worker thread!)
+        history = self._build_history()
+
         # Start streaming worker — @work decorator spawns thread and returns Worker
-        self._streaming_worker = self._stream_response(text, response_widget)
+        self._streaming_worker = self._stream_response(
+            history, response_widget
+        )
 
         # Update status bar to streaming
         try:
@@ -391,22 +396,23 @@ class IkkiTUI(App):
         return history
 
     @work(thread=True, exit_on_error=False)
-    def _stream_response(self, prompt_text: str, response_widget: Response) -> None:
+    def _stream_response(
+        self, history: list[dict[str, str]], response_widget: Response
+    ) -> None:
         """Background worker: stream agent response and update UI.
 
         Runs in a background thread via @work(thread=True).
         All UI updates use call_from_thread() to avoid race conditions.
 
         Args:
-            prompt_text: The user's prompt text (used to build history).
+            history: Conversation history built on the UI thread.
             response_widget: The Response widget to update with streamed text.
         """
         try:
             # Lazy import — agents module may not be available
             from ikki.agents.registry import AgentRegistry
 
-            # Build conversation history
-            history = self._build_history()
+            logger.debug("Streaming worker: history has %d messages", len(history))
 
             # Discover and get the first available agent
             registry = AgentRegistry()
@@ -418,31 +424,38 @@ class IkkiTUI(App):
                 return
 
             agent = registry.get(agent_names[0])
+            logger.debug("Streaming worker: got agent '%s'", agent_names[0])
 
             # Stream response chunks
             accumulated: str = ""
+            logger.debug("Streaming worker: starting agent.run_stream")
             for chunk in agent.run_stream(history):
                 accumulated += chunk
                 self.call_from_thread(
                     response_widget.update, accumulated + "\n"
                 )
+            logger.debug("Streaming worker: got %d chars", len(accumulated))
 
             # Final update to ensure clean state
             self.call_from_thread(response_widget.update, accumulated)
 
         except Exception as e:
-            logger.error("Streaming error", exc_info=True)
+            logger.error("Streaming error: %s", e, exc_info=True)
             error_msg = f"Error: {e}"
             self.call_from_thread(response_widget.update, error_msg)
-            # Set error status on the status bar
-            try:
-                status_bar = self.query_one(StatusBar)
-                status_bar.connection_status = "error"
-            except Exception:
-                pass
+            # Set error status on the status bar (must be on UI thread)
+            self.call_from_thread(self._set_error_status)
         finally:
             # Clear worker reference on completion — must be on UI thread
             self.call_from_thread(self._clear_worker)
+
+    def _set_error_status(self) -> None:
+        """Set the status bar to error state (UI thread only)."""
+        try:
+            status_bar = self.query_one(StatusBar)
+            status_bar.connection_status = "error"
+        except Exception:
+            pass
 
     def _clear_worker(self) -> None:
         """Clear the streaming worker reference and save conversation (UI thread)."""

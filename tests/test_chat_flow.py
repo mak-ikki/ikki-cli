@@ -124,9 +124,11 @@ class TestBaseAgentRunStream:
             agent = BaseAgent(config=config)
 
         list(agent.run_stream([{"role": "user", "content": "hi"}]))
-        mock_agent_instance.run_stream_sync.assert_called_once_with(
-            [{"role": "user", "content": "hi"}]
-        )
+        # run_stream builds a prompt string and passes model_settings
+        mock_agent_instance.run_stream_sync.assert_called_once()
+        call_args = mock_agent_instance.run_stream_sync.call_args
+        assert call_args[0][0] == "User: hi"
+        assert call_args[1]["model_settings"]["max_tokens"] == 2048
 
 
 # ---------------------------------------------------------------------------
@@ -506,13 +508,12 @@ class TestFullChatFlow:
         with patch("ikki.chat.command.typer_echo") as mock_echo:
             cmd.run(message="test message", stream=True)
 
-        # Verify run_stream_sync was called
+        # Verify run_stream_sync was called with prompt string
         mock_agent_instance.run_stream_sync.assert_called_once()
-        call_history = mock_agent_instance.run_stream_sync.call_args[0][0]
-        assert call_history[0]["role"] == "system"
-        assert call_history[0]["content"] == "You are a test agent."
-        assert call_history[1]["role"] == "user"
-        assert call_history[1]["content"] == "test message"
+        call_args = mock_agent_instance.run_stream_sync.call_args
+        # First arg is the prompt string (PydanticAI expects prompt, not message list)
+        prompt = call_args[0][0]
+        assert "test message" in prompt
 
         # Verify output was streamed
         assert "Aniki:" in str(mock_echo.call_args_list)
@@ -552,15 +553,11 @@ class TestFullChatFlow:
         # Called twice: once for "hello", once for "world"
         assert mock_agent_instance.run_stream_sync.call_count == 2
 
-        # Second call history should include first exchange
-        second_history = mock_agent_instance.run_stream_sync.call_args_list[1][0][0]
-        users = [m for m in second_history if m["role"] == "user"]
-        assistants = [m for m in second_history if m["role"] == "assistant"]
-        assert len(users) == 2
-        assert users[0]["content"] == "hello"
-        assert users[1]["content"] == "world"
-        assert len(assistants) == 1
-        assert assistants[0]["content"] == "first response"
+        # Second call prompt should include first exchange
+        second_prompt = mock_agent_instance.run_stream_sync.call_args_list[1][0][0]
+        assert "hello" in second_prompt
+        assert "world" in second_prompt
+        assert "first response" in second_prompt
 
     def test_streaming_with_empty_response(self) -> None:
         """Empty agent response is handled gracefully."""

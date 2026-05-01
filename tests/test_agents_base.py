@@ -79,10 +79,11 @@ def test_base_agent_uses_config_url_when_provided(agent_config: AgentConfig) -> 
             config_url="http://custom-endpoint:8000/v1",
         )
 
-    mock_provider.assert_called_once_with(
-        base_url="http://custom-endpoint:8000/v1",
-        api_key="sk-not-needed",
-    )
+    mock_provider.assert_called_once()
+    call_kwargs = mock_provider.call_args[1]
+    assert call_kwargs["base_url"] == "http://custom-endpoint:8000/v1"
+    assert call_kwargs["api_key"] == "sk-not-needed"
+    assert "http_client" in call_kwargs  # timeout config
 
 
 def test_base_agent_default_url_when_no_config_url(agent_config: AgentConfig) -> None:
@@ -232,8 +233,12 @@ def test_run_delegates_to_agent_sync(agent_config: AgentConfig) -> None:
         result = agent.run([{"role": "user", "content": "hi"}])
 
     assert result == "Hello from the agent!"
-    assert result == "Hello from the agent!"
-    mock_agent_instance.run_sync.assert_called_once_with("User: hi")
+    # Verify run_sync was called with prompt and model_settings for reasoning model support
+    mock_agent_instance.run_sync.assert_called_once()
+    call_args = mock_agent_instance.run_sync.call_args
+    assert call_args[0][0] == "User: hi"  # prompt string
+    assert call_args[1]["model_settings"]["max_tokens"] == 2048
+    assert call_args[1]["model_settings"]["thinking"] == "low"
 
 
 def test_run_returns_empty_string_on_empty_output(agent_config: AgentConfig) -> None:

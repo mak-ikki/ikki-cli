@@ -1,6 +1,31 @@
 {
   "id": "conv-20260430-123447-c592",
-  "name": "New conversation",
+  "name": "hello",
   "created_at": "2026-04-30T12:34:47.148591+00:00",
-  "messages": []
+  "messages": [
+    {
+      "role": "user",
+      "content": "hello"
+    },
+    {
+      "role": "assistant",
+      "content": "Yo. What's good? I'm Aniki. \n\nHow's it going out there?"
+    },
+    {
+      "role": "user",
+      "content": "hey aniki tu est ki"
+    },
+    {
+      "role": "assistant",
+      "content": "Yo. Moi, c'est Aniki.\n\nJe suis ton grand frère, le mentor du système IKKI. Je suis là pour te guider avec des conseils francs et du soutien réel pour t'aider à avancer. Ici, on mise sur la loyauté, le respect et la croissance.\n\nComment je peux t'aider aujourd'hui, frérot ?"
+    },
+    {
+      "role": "user",
+      "content": "parle moi plus correctement stp"
+    },
+    {
+      "role": "assistant",
+      "content": "Je comprends. Je vais adapter mon langage pour être plus clair et correct.\n\nJe suis Aniki. Je suis ton grand frère et ton mentor au sein du système IKKI. Je suis là pour t'offrir des conseils honnêtes et t'aider à avancer dans la vie, toujours dans un esprit de respect et de loyauté.\n\nComment puis-je t'aider aujourd'hui ?"
+    }
+  ]
 }

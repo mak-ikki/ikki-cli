@@ -335,11 +335,12 @@ def test_chat_passes_api_key(config: Config) -> None:
     with patch("ikki.llm.client.OpenAI", return_value=mock_client_constructor) as mock_openai:
         client = vLLMClient(config_with_key)
 
-    mock_openai.assert_called_once_with(
-        base_url="http://localhost:9000/v1",
-        api_key="my-secret-key",
-        max_retries=0,
-    )
+    mock_openai.assert_called_once()
+    call_kwargs = mock_openai.call_args[1]
+    assert call_kwargs["base_url"] == "http://localhost:9000/v1"
+    assert call_kwargs["api_key"] == "my-secret-key"
+    assert call_kwargs["max_retries"] == 0
+    assert "timeout" in call_kwargs  # httpx timeout for reasoning models
 
 
 def test_chat_passes_none_api_key(config: Config) -> None:
@@ -361,11 +362,12 @@ def test_chat_passes_none_api_key(config: Config) -> None:
     with patch("ikki.llm.client.OpenAI", return_value=mock_client_constructor) as mock_openai:
         client = vLLMClient(config)
 
-    mock_openai.assert_called_once_with(
-        base_url="http://localhost:9000/v1",
-        api_key="sk-not-needed",
-        max_retries=0,
-    )
+    mock_openai.assert_called_once()
+    call_kwargs = mock_openai.call_args[1]
+    assert call_kwargs["base_url"] == "http://localhost:9000/v1"
+    assert call_kwargs["api_key"] == "sk-not-needed"
+    assert call_kwargs["max_retries"] == 0
+    assert "timeout" in call_kwargs  # httpx timeout for reasoning models
 
 
 # ---------------------------------------------------------------------------
