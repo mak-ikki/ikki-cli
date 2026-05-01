@@ -24,7 +24,6 @@ logger = logging.getLogger(__name__)
 
 config = AgentConfig(
     name="aniki",
-    model_name="microsoft/Warewolf-1.0-7B-001",
     instructions=(
         "You are Aniki, the aniki of the IKKI system — a big-brotherly mentor "
         "figure rooted in Japanese street culture. "

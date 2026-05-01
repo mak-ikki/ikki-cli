@@ -11,7 +11,7 @@ import yaml
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL_URL = "http://localhost:8000/v1"
-DEFAULT_MODEL_NAME = "microsoft/Warewolf-1.0-7B-001"
+DEFAULT_MODEL_NAME = "Qwen/Qwen3.6-27B-FP8"
 DEFAULT_API_KEY: str | None = None
 DEFAULT_CONFIG_DIR = Path.home() / ".config" / "ikki"
 DEFAULT_CONFIG_FILE = DEFAULT_CONFIG_DIR / "config.yaml"

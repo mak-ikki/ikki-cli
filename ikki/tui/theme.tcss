@@ -8,6 +8,8 @@
 
 Screen {
     background: #071A1A;
+    layout: vertical;
+    height: 100%;
 }
 
 /* --- Status bar (top, 1 line) --- */
@@ -24,6 +26,7 @@ Screen {
 /* --- Sidebar (left, 40 columns) --- */
 #sidebar {
     dock: left;
+    height: 1fr;
     width: 40;
     background: #071A1A;
     color: #FFFFFF;
@@ -33,20 +36,22 @@ Screen {
 
 /* --- Chat panel (center, fills remaining) --- */
 #content-switcher {
-    height: 100%;
-    width: 100%;
+    height: 1fr;
+    width: 1fr;
 }
 
 #chat-panel {
     background: #1a2e2e;
     color: #FAF9F6;
-    height: 100%;
+    height: 1fr;
+    width: 1fr;
 }
 
 #chat-log {
     background: transparent;
     color: #FAF9F6;
-    height: 100%;
+    height: 1fr;
+    width: 1fr;
     padding: 1;
     border: none;
 }
@@ -83,12 +88,16 @@ Screen {
 #wiki-panel {
     background: #1a2e2e;
     color: #FAF9F6;
+    height: 1fr;
+    width: 1fr;
 }
 
 #wiki-viewer {
     background: transparent;
     color: #FAF9F6;
     padding: 1;
+    height: 1fr;
+    width: 1fr;
 }
 
 /* MarkdownViewer inside wiki panel */
@@ -97,14 +106,17 @@ MarkdownViewer {
     color: #FAF9F6;
 }
 
-/* --- Input panel (bottom, 3 lines) --- */
+/* --- Input panel (bottom, compact) --- */
 #input-panel {
     dock: bottom;
-    height: 3;
+    height: auto;
+    min-height: 2;
     background: #071A1A;
     color: #FFFFFF;
     padding: 0 1;
     border-top: solid #E1FECF;
+    layout: horizontal;
+    align: left middle;
 }
 
 #input-panel Input {
@@ -114,17 +126,15 @@ MarkdownViewer {
 #message-input {
     background: transparent;
     color: #FFFFFF;
-    border: solid #E1FECF;
+    border: none;
 }
 
 #message-input:focus {
-    border: solid #E1FECF;
+    border: none;
     color: #E1FECF;
 }
 
-/* --- Footer --- */
+/* --- Footer (hidden — sidebar covers this role) --- */
 Footer {
-    background: #071A1A;
-    color: #E1FECF;
-    border-top: solid #E1FECF;
+    visibility: hidden;
 }

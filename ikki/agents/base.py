@@ -21,13 +21,14 @@ class AgentConfig:
 
     Attributes:
         name: Human-readable agent identifier.
-        model_name: Model name for the OpenAI-compatible LLM endpoint.
         instructions: System instructions that guide the agent's behaviour.
+        model_name: Model name for the OpenAI-compatible LLM endpoint.
+            Falls back to the app Config default when ``None``.
     """
 
     name: str
-    model_name: str
     instructions: str
+    model_name: str | None = None
 
 
 class BaseAgent:
@@ -69,30 +70,35 @@ class BaseAgent:
         Args:
             config: Agent configuration with name, model, and instructions.
             config_url: Optional OpenAI-compatible API base URL.
-                Defaults to ``config.model_name`` as the model ID with
-                the default vLLM URL.
+                Defaults to loading from the app Config.
         """
         self.config = config
 
-        # Build OpenAI-compatible model reference
-        # The model_id is the model name; provider handles the endpoint URL
-        if config_url:
-            self._model = OpenAIChatModel(
-                config.model_name,
-                provider=OpenAIProvider(
-                    base_url=config_url,
-                    api_key="sk-not-needed",
-                ),
-            )
+        # Resolve the endpoint URL: explicit > app config > default
+        if config_url is not None:
+            endpoint_url = config_url
         else:
-            # Default vLLM endpoint
-            self._model = OpenAIChatModel(
-                config.model_name,
-                provider=OpenAIProvider(
-                    base_url=Config.model_url if hasattr(Config, "model_url") else "http://localhost:8000/v1",
-                    api_key="sk-not-needed",
-                ),
-            )
+            try:
+                app_config = Config.load()
+                endpoint_url = app_config.model_url
+            except Exception:
+                endpoint_url = "http://localhost:8000/v1"
+
+        # Resolve the model name: agent config > app config > default
+        try:
+            app_config = Config.load()
+            model_name = config.model_name or app_config.model_name
+        except Exception:
+            model_name = config.model_name
+
+        # Build OpenAI-compatible model reference
+        self._model = OpenAIChatModel(
+            model_name,
+            provider=OpenAIProvider(
+                base_url=endpoint_url,
+                api_key="sk-not-needed",
+            ),
+        )
 
         # Create the underlying PydanticAI agent
         self._agent: Agent = Agent(
@@ -115,7 +121,8 @@ class BaseAgent:
     def run(self, messages: list[dict[str, str]]) -> str:
         """Run the agent with the given message history.
 
-        Delegates to PydanticAI's ``run_sync`` and returns the output text.
+        Builds a single prompt from conversation history and delegates
+        to PydanticAI's ``run_sync``.
 
         Args:
             messages: List of message dicts with 'role' and 'content' keys.
@@ -123,7 +130,17 @@ class BaseAgent:
         Returns:
             The agent's response text.
         """
-        result = self._agent.run_sync(messages)
+        prompt_lines: list[str] = []
+        for msg in messages:
+            role = msg.get("role", "")
+            content = msg.get("content", "")
+            if role == "user":
+                prompt_lines.append("User: " + content)
+            elif role == "assistant":
+                prompt_lines.append("Assistant: " + content)
+        prompt = "\n\n".join(prompt_lines)
+
+        result = self._agent.run_sync(prompt)
         return result.output
 
     def run_stream(
@@ -132,8 +149,9 @@ class BaseAgent:
     ):
         """Run the agent with streaming output.
 
-        Delegates to PydanticAI's ``run_stream_sync`` and yields text
-        chunks as they arrive.
+        Builds a single prompt from conversation history (PydanticAI
+        expects a prompt string, not a message list for streaming),
+        delegates to ``run_stream_sync``, and yields text chunks.
 
         Args:
             messages: List of message dicts with 'role' and 'content' keys.
@@ -141,7 +159,19 @@ class BaseAgent:
         Yields:
             Text chunks of the agent's response as they are streamed.
         """
-        result = self._agent.run_stream_sync(messages)
+        # Build a single prompt from conversation history.
+        # PydanticAI's run_stream_sync takes a prompt, not message lists.
+        prompt_lines: list[str] = []
+        for msg in messages:
+            role = msg.get("role", "")
+            content = msg.get("content", "")
+            if role == "user":
+                prompt_lines.append("User: " + content)
+            elif role == "assistant":
+                prompt_lines.append("Assistant: " + content)
+        prompt = "\n\n".join(prompt_lines)
+
+        result = self._agent.run_stream_sync(prompt)
         for chunk in result.stream_text(delta=True):
             yield chunk
 

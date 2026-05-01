@@ -20,7 +20,8 @@ def test_aniki_module_exposes_config() -> None:
     """The aniki module exports a config of type AgentConfig."""
     assert isinstance(config, AgentConfig)
     assert config.name == "aniki"
-    assert config.model_name == "microsoft/Warewolf-1.0-7B-001"
+    # model_name is None — falls back to app Config.default
+    assert config.model_name is None
     assert len(config.instructions) > 100
 
 

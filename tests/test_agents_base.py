@@ -23,8 +23,8 @@ def agent_config() -> AgentConfig:
     """Minimal agent configuration for tests."""
     return AgentConfig(
         name="test-agent",
-        model_name="test-model",
         instructions="You are a test agent.",
+        model_name="test-model",
     )
 
 
@@ -41,7 +41,7 @@ def test_agent_config_instantiates(agent_config: AgentConfig) -> None:
 
 def test_agent_config_dataclass() -> None:
     """AgentConfig supports dataclass operations (e.g. replacement)."""
-    cfg = AgentConfig(name="a", model_name="b", instructions="c")
+    cfg = AgentConfig(name="a", instructions="c", model_name="b")
     cfg2 = dc_replace(cfg, name="a2")
     assert cfg2.name == "a2"
     assert cfg.name == "a"  # original unchanged (immutable)
@@ -232,9 +232,8 @@ def test_run_delegates_to_agent_sync(agent_config: AgentConfig) -> None:
         result = agent.run([{"role": "user", "content": "hi"}])
 
     assert result == "Hello from the agent!"
-    mock_agent_instance.run_sync.assert_called_once_with(
-        [{"role": "user", "content": "hi"}]
-    )
+    assert result == "Hello from the agent!"
+    mock_agent_instance.run_sync.assert_called_once_with("User: hi")
 
 
 def test_run_returns_empty_string_on_empty_output(agent_config: AgentConfig) -> None:
