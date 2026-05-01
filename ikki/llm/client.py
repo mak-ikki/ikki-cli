@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from typing import Any, AsyncGenerator
 
 import httpx
@@ -11,6 +12,20 @@ from openai import APIConnectionError, APIStatusError, OpenAI
 from ikki.config import Config
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class HealthStatus:
+    """Result of a vLLM endpoint health check.
+
+    Attributes:
+        ok: Whether the endpoint is reachable and responsive.
+        reason: Human-readable description. Endpoint URL when OK,
+            failure description when not.
+    """
+
+    ok: bool
+    reason: str = ""
 
 
 class vLLMClient:
@@ -37,6 +52,55 @@ class vLLMClient:
                 pool=10,
             ),
         )
+
+    def health_check(self) -> HealthStatus:
+        """Check if the vLLM endpoint is reachable.
+
+        Performs a lightweight HTTP GET against ``/v1/models`` to verify
+        connectivity without triggering model inference.
+
+        Returns:
+            A ``HealthStatus`` with ``ok=True`` when reachable, or
+            ``ok=False`` with a human-readable reason describing the failure.
+        """
+        base = self._config.model_url.rstrip("/")
+        # Try the standard OpenAI-compatible /v1/models endpoint first
+        url = f"{base}/models"
+        try:
+            with httpx.Client(timeout=5) as client:
+                response = client.get(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {self._config.api_key or 'sk-not-needed'}",
+                    },
+                )
+
+            if response.status_code == 200:
+                return HealthStatus(ok=True, reason=base)
+            if response.status_code == 401:
+                return HealthStatus(ok=False, reason="Authentication failed (401)")
+            if response.status_code == 403:
+                return HealthStatus(ok=False, reason="Forbidden (403)")
+            if response.status_code >= 500:
+                return HealthStatus(ok=False, reason=f"Server error ({response.status_code})")
+            # Any other 4xx means the endpoint exists but returned something
+            return HealthStatus(ok=False, reason=f"HTTP {response.status_code}")
+
+        except httpx.ConnectError:
+            return HealthStatus(
+                ok=False,
+                reason=f"Cannot connect to {base} — is the server running?",
+            )
+        except httpx.TimeoutException:
+            return HealthStatus(
+                ok=False,
+                reason=f"Connection timed out to {base}",
+            )
+        except Exception as exc:
+            return HealthStatus(
+                ok=False,
+                reason=f"Health check failed: {exc}",
+            )
 
     def chat(self, messages: list[dict[str, Any]], **kwargs: Any) -> str:
         """Send a chat completion request and return the assistant reply.

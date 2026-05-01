@@ -399,3 +399,156 @@ def test_chat_integration(config: Config) -> None:
     result = client.chat([{"role": "user", "content": "Say hello."}])
     assert isinstance(result, str)
     assert len(result) > 0
+
+
+# ---------------------------------------------------------------------------
+# Health check: health_check()
+# ---------------------------------------------------------------------------
+
+def test_health_check_ok(config: Config) -> None:
+    """health_check() returns ok=True when /v1/models returns 200."""
+    import httpx
+
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 200
+
+    mock_client_cls = MagicMock()
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_client_cls)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_client_cls.get = MagicMock(return_value=mock_response)
+
+    with patch("ikki.llm.client.httpx.Client", return_value=mock_ctx):
+        client = vLLMClient(config)
+        status = client.health_check()
+
+    assert status.ok is True
+    assert "localhost:9000/v1" in status.reason
+    mock_client_cls.get.assert_called_once()
+    assert "/models" in mock_client_cls.get.call_args[0][0]
+
+
+def test_health_check_401(config: Config) -> None:
+    """health_check() returns ok=False on 401 authentication failure."""
+    import httpx
+
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 401
+
+    mock_client_cls = MagicMock()
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_client_cls)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_client_cls.get = MagicMock(return_value=mock_response)
+
+    with patch("ikki.llm.client.httpx.Client", return_value=mock_ctx):
+        client = vLLMClient(config)
+        status = client.health_check()
+
+    assert status.ok is False
+    assert "Authentication" in status.reason
+
+
+def test_health_check_403(config: Config) -> None:
+    """health_check() returns ok=False on 403 forbidden."""
+    import httpx
+
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 403
+
+    mock_client_cls = MagicMock()
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_client_cls)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_client_cls.get = MagicMock(return_value=mock_response)
+
+    with patch("ikki.llm.client.httpx.Client", return_value=mock_ctx):
+        client = vLLMClient(config)
+        status = client.health_check()
+
+    assert status.ok is False
+    assert "Forbidden" in status.reason
+
+
+def test_health_check_500(config: Config) -> None:
+    """health_check() returns ok=False on 500 server error."""
+    import httpx
+
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 500
+
+    mock_client_cls = MagicMock()
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_client_cls)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_client_cls.get = MagicMock(return_value=mock_response)
+
+    with patch("ikki.llm.client.httpx.Client", return_value=mock_ctx):
+        client = vLLMClient(config)
+        status = client.health_check()
+
+    assert status.ok is False
+    assert "Server error" in status.reason
+
+
+def test_health_check_connect_error(config: Config) -> None:
+    """health_check() returns ok=False when the server is unreachable."""
+    import httpx
+
+    mock_client_cls = MagicMock()
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_client_cls)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_client_cls.get = MagicMock(side_effect=httpx.ConnectError("refused"))
+
+    with patch("ikki.llm.client.httpx.Client", return_value=mock_ctx):
+        client = vLLMClient(config)
+        status = client.health_check()
+
+    assert status.ok is False
+    assert "Cannot connect" in status.reason
+
+
+def test_health_check_timeout(config: Config) -> None:
+    """health_check() returns ok=False on connection timeout."""
+    import httpx
+
+    mock_client_cls = MagicMock()
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_client_cls)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_client_cls.get = MagicMock(side_effect=httpx.TimeoutException("timed out"))
+
+    with patch("ikki.llm.client.httpx.Client", return_value=mock_ctx):
+        client = vLLMClient(config)
+        status = client.health_check()
+
+    assert status.ok is False
+    assert "timed out" in status.reason
+
+
+def test_health_check_includes_authorization_header(config: Config) -> None:
+    """health_check() sends the Bearer token when api_key is configured."""
+    import httpx
+
+    config_with_key = Config(
+        model_url="http://localhost:9000/v1",
+        model_name="test-model",
+        api_key="my-secret-key",
+    )
+
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 200
+
+    mock_client_cls = MagicMock()
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_client_cls)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+    mock_client_cls.get = MagicMock(return_value=mock_response)
+
+    with patch("ikki.llm.client.httpx.Client", return_value=mock_ctx):
+        client = vLLMClient(config_with_key)
+        client.health_check()
+
+    call_kwargs = mock_client_cls.get.call_args[1]
+    assert call_kwargs["headers"]["Authorization"] == "Bearer my-secret-key"

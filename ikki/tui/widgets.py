@@ -18,19 +18,25 @@ from ikki.tui.conversation_store import ConversationMeta
 
 if TYPE_CHECKING:
     from textual.timer import Timer
+    from textual.worker import Worker
 
 logger = logging.getLogger(__name__)
 
 
 class StatusBar(Widget):
-    """Status bar showing agent, model, connection state, and thinking indicator.
+    """Status bar showing agent, model, connection health, and request state.
 
-    Renders:  agent | model @ url | status
+    Renders:  LLM: OK/KO | agent | model @ url | status
 
     Lazily imports Config and AgentRegistry in on_mount so the widget
     renders even when those modules are unavailable.
 
-    Reactive connection_status transitions:
+    Connection health:
+        - Checked on mount and every 30 seconds via background worker.
+        - Green ``[OK]`` when the vLLM endpoint responds to ``/v1/models``.
+        - Red ``[KO] reason`` when unreachable (with failure reason).
+
+    Request status (reactive ``connection_status``):
         - "idle"      — initial or between requests
         - "thinking"  — waiting for first token (animated dots)
         - "streaming" — while a response is being generated
@@ -40,6 +46,11 @@ class StatusBar(Widget):
     DEFAULT_CLASSES = "status-bar"
 
     connection_status: reactive[str] = reactive("idle")
+    health_ok: reactive[bool] = reactive(True)
+    health_reason: reactive[str] = reactive("")
+
+    # Health check interval in seconds
+    HEALTH_CHECK_INTERVAL = 30
 
     def __init__(self) -> None:
         super().__init__(id="status-bar")
@@ -48,9 +59,11 @@ class StatusBar(Widget):
         self._model_url: str = "—"
         self._thinking_start: float = 0
         self._thinking_timer: Timer | None = None
+        self._health_worker: Worker | None = None
+        self._health_check_timer: Timer | None = None
 
     def on_mount(self) -> None:
-        """Lazy-load Config and AgentRegistry for status bar info."""
+        """Lazy-load Config, AgentRegistry, and run initial health check."""
         # Load config for model/url
         try:
             from ikki.config import Config
@@ -76,6 +89,52 @@ class StatusBar(Widget):
         except Exception:
             logger.debug("Failed to load agent name for status bar", exc_info=True)
 
+        # Run initial health check in background
+        self._run_health_check()
+
+        # Schedule periodic health checks
+        self._health_check_timer = self.set_interval(
+            self.HEALTH_CHECK_INTERVAL,
+            self._run_health_check,
+            pause=True,
+        )
+        self.refresh()
+
+    def on_unmount(self) -> None:
+        """Clean up timers and workers."""
+        if self._thinking_timer is not None:
+            self._thinking_timer.stop()
+        if self._health_check_timer is not None:
+            self._health_check_timer.stop()
+        if self._health_worker is not None and self._health_worker.is_running:
+            self._health_worker.cancel()
+
+    def _run_health_check(self) -> None:
+        """Run a health check against the vLLM endpoint in a background thread."""
+        if self._health_worker is not None and self._health_worker.is_running:
+            return  # Already running
+
+        def _check() -> None:
+            try:
+                from ikki.config import Config
+                from ikki.llm.client import vLLMClient
+
+                config = Config.load()
+                client = vLLMClient(config)
+                status = client.health_check()
+                self.app.call_from_thread(self._update_health, status.ok, status.reason)
+            except Exception as exc:
+                logger.debug("Health check failed: %s", exc)
+                self.app.call_from_thread(
+                    self._update_health, False, f"Health check error: {exc}"
+                )
+
+        self._health_worker = self.run_worker(_check, thread=True)
+
+    def _update_health(self, ok: bool, reason: str) -> None:
+        """Update health state from a completed health check (UI thread)."""
+        self.health_ok = ok
+        self.health_reason = reason
         self.refresh()
 
     def on_timer(self, timer: Timer) -> None:
@@ -87,15 +146,22 @@ class StatusBar(Widget):
         if new == "thinking":
             self._thinking_start = time.time()
             self._thinking_timer = self.set_interval(
-                0.5, self.refresh, pause_with_app=True
+                0.5, self.refresh, pause=True
             )
         elif self._thinking_timer is not None:
             self._thinking_timer.stop()
             self._thinking_timer = None
 
     def render(self) -> Text:
-        """Render status bar: agent | model @ url | status."""
-        # Style the connection status based on state
+        """Render status bar: LLM: OK/KO | agent | model @ url | status."""
+        # Connection health indicator
+        if self.health_ok:
+            health_str = "[green]LLM: OK[/]"
+        else:
+            reason = self.health_reason.replace("[", "\\[").replace("]", "\\]")
+            health_str = f"[red]LLM: KO - {reason}[/]"
+
+        # Request status
         if self.connection_status == "streaming":
             status_str = "[green]● streaming[/]"
         elif self.connection_status == "thinking":
@@ -108,7 +174,7 @@ class StatusBar(Widget):
         else:
             status_str = "[grey]○ idle[/]"
 
-        parts = f"{self._agent_name} | {self._model_name} @ {self._model_url} | {status_str}"
+        parts = f"{health_str} | {self._agent_name} | {self._model_name} @ {self._model_url} | {status_str}"
         return Text.from_markup(parts)
 
 
