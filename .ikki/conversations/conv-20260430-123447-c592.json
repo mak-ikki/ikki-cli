@@ -30,6 +30,14 @@
     {
       "role": "user",
       "content": "qu'est ce que l'eau bizarre"
+    },
+    {
+      "role": "user",
+      "content": "qu'est ce que l'eau bizarre"
+    },
+    {
+      "role": "assistant",
+      "content": "Error: Model token limit (2048) exceeded before any response was generated. Increase the `max_tokens` model setting, or simplify the prompt to result in a shorter response that will fit within the limit."
     }
   ]
 }

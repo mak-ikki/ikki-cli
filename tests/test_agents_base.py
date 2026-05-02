@@ -237,7 +237,7 @@ def test_run_delegates_to_agent_sync(agent_config: AgentConfig) -> None:
     mock_agent_instance.run_sync.assert_called_once()
     call_args = mock_agent_instance.run_sync.call_args
     assert call_args[0][0] == "User: hi"  # prompt string
-    assert call_args[1]["model_settings"]["max_tokens"] == 2048
+    assert call_args[1]["model_settings"]["max_tokens"] == 8192
     assert call_args[1]["model_settings"]["thinking"] == "low"
 
 

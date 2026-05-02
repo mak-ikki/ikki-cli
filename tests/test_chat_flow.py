@@ -128,7 +128,7 @@ class TestBaseAgentRunStream:
         mock_agent_instance.run_stream_sync.assert_called_once()
         call_args = mock_agent_instance.run_stream_sync.call_args
         assert call_args[0][0] == "User: hi"
-        assert call_args[1]["model_settings"]["max_tokens"] == 2048
+        assert call_args[1]["model_settings"]["max_tokens"] == 8192
 
 
 # ---------------------------------------------------------------------------

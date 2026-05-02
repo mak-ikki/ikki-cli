@@ -153,11 +153,11 @@ class BaseAgent:
         prompt = "\n\n".join(prompt_lines)
 
         # Use model_settings to handle reasoning models:
-        # - max_tokens=2048 gives the model enough budget for reasoning + content
+        # - max_tokens=8192 gives the model enough budget for reasoning + content
         # - thinking='low' keeps chain-of-thought brief so content arrives faster
         result = self._agent.run_sync(
             prompt,
-            model_settings=ModelSettings(max_tokens=2048, thinking="low"),
+            model_settings=ModelSettings(max_tokens=8192, thinking="low"),
         )
         return result.output
 
@@ -190,11 +190,11 @@ class BaseAgent:
         prompt = "\n\n".join(prompt_lines)
 
         # Use model_settings to handle reasoning models:
-        # - max_tokens=2048 gives the model enough budget for reasoning + content
+        # - max_tokens=8192 gives the model enough budget for reasoning + content
         # - thinking='low' keeps chain-of-thought brief so content arrives faster
         result = self._agent.run_stream_sync(
             prompt,
-            model_settings=ModelSettings(max_tokens=2048, thinking="low"),
+            model_settings=ModelSettings(max_tokens=8192, thinking="low"),
         )
         for chunk in result.stream_text(delta=True):
             yield chunk
