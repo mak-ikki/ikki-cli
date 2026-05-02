@@ -59,9 +59,13 @@ class IkkiTUI(App):
 
     def compose(self) -> ComposeResult:
         """Yield the three-panel layout with status bar and content switcher."""
+        from textual.containers import Horizontal
         yield StatusBar()
-        yield Sidebar()
-        yield ContentSwitcher(ChatPanel(), WikiPanel(), id="content-switcher")
+        yield Horizontal(
+            Sidebar(),
+            ContentSwitcher(ChatPanel(), WikiPanel(), id="content-switcher"),
+            id="content-area",
+        )
         yield InputPanel()
         yield Footer()
 

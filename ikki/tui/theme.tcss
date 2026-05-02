@@ -8,13 +8,19 @@
 
 Screen {
     background: #071A1A;
-    layout: vertical;
     height: 100%;
+    padding: 1;
+}
+
+/* --- Layout wrapper (fills screen vertically) --- */
+#layout-wrapper {
+    height: 1fr;
+    width: 1fr;
+    layout: vertical;
 }
 
 /* --- Status bar (top, 1 line) --- */
 #status-bar {
-    dock: top;
     height: 1;
     background: #071A1A;
     color: #E1FECF;
@@ -23,11 +29,16 @@ Screen {
     content-align: center middle;
 }
 
-/* --- Sidebar (left, 40 columns) --- */
-#sidebar {
-    dock: left;
+/* --- Content area (fills remaining space) --- */
+#content-area {
     height: 1fr;
-    width: 40;
+    width: 1fr;
+}
+
+/* --- Sidebar (left, 30 columns) --- */
+#sidebar {
+    width: 30;
+    height: 1fr;
     background: #071A1A;
     color: #FFFFFF;
     border-right: solid #E1FECF;
@@ -109,8 +120,8 @@ MarkdownViewer {
 /* --- Input panel (bottom, compact) --- */
 #input-panel {
     dock: bottom;
-    height: auto;
-    min-height: 2;
+    height: 2;
+    max-height: 2;
     background: #071A1A;
     color: #FFFFFF;
     padding: 0 1;
