@@ -9,7 +9,6 @@
 Screen {
     background: #071A1A;
     height: 100%;
-    padding: 1;
 }
 
 /* --- Layout wrapper (fills screen vertically) --- */
@@ -19,12 +18,12 @@ Screen {
     layout: vertical;
 }
 
-/* --- Status bar (top, 1 line) --- */
+/* --- Status bar (top, 1 line, reversed for visibility) --- */
 #status-bar {
+    dock: top;
     height: 1;
-    background: #071A1A;
-    color: #E1FECF;
-    border-bottom: solid #E1FECF;
+    background: #E1FECF;
+    color: #071A1A;
     padding: 0 1;
     content-align: center middle;
 }

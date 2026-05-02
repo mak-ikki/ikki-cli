@@ -172,7 +172,7 @@ class StatusBar(Widget):
         elif self.connection_status == "error":
             status_str = "[red]● error[/]"
         else:
-            status_str = "[grey]○ idle[/]"
+            status_str = "[#888888]○ idle[/]"
 
         parts = f"{health_str} | {self._agent_name} | {self._model_name} @ {self._model_url} | {status_str}"
         return Text.from_markup(parts)
