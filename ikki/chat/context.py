@@ -111,24 +111,39 @@ def load_wiki_context(wiki_dir: Path | None = None) -> str:
 def inject_wiki_context(
     messages: list[dict[str, str]],
     wiki_dir: Path | None = None,
+    query: str | None = None,
 ) -> list[dict[str, str]]:
     """Inject wiki context into a conversation's message history.
 
-    Loads all wiki pages and appends them as a system message after any
-    existing agent system prompt.
+    If *query* is provided, uses :func:`~ikki.chat.retrieval.find_relevant_pages`
+    to load only the most relevant pages (contextual retrieval). Otherwise,
+    falls back to loading all wiki pages.
 
     Args:
         messages: List of message dicts with 'role' and 'content' keys.
         wiki_dir: Path to the wiki directory. Defaults to WIKI_DIR.
+        query: Optional natural language query for retrieval. When None,
+            loads all wiki pages (legacy behavior).
 
     Returns:
         The messages list with wiki context injected.
     """
-    context = load_wiki_context(wiki_dir)
+    if query:
+        from ikki.chat.retrieval import find_relevant_pages, format_retrieval_context
+
+        target = wiki_dir
+        if target is not None:
+            target = target / "wikis"
+
+        pages = find_relevant_pages(query, wiki_dir=target, top_k=5)
+        context = format_retrieval_context(pages)
+        context = f"Query: {query}\n\n{context}" if context else ""
+    else:
+        context = load_wiki_context(wiki_dir)
+
     if not context:
         return messages
 
-    # Insert wiki context after the first system message (agent prompt)
     wiki_message = {
         "role": "system",
         "content": f"# Knowledge Base\n\n{context}",
@@ -136,5 +151,4 @@ def inject_wiki_context(
 
     # Append wiki context as the last message
     messages.append(wiki_message)
-
     return messages

@@ -1,6 +1,7 @@
 """Typer-based CLI app for ikki — version, chat, and ingest commands."""
 
 import sys
+from pathlib import Path
 
 import typer
 
@@ -131,6 +132,36 @@ def ingest(
         raise SystemExit(1)
     except NotADirectoryError as exc:
         typer.echo(f"Error: {exc}", err=True)
+        raise SystemExit(1)
+
+
+# ── Wiki subcommands ─────────────────────────────────────────────────
+
+wiki_app = typer.Typer(
+    name="wiki",
+    help="Wiki management commands.",
+    add_completion=False,
+)
+app.add_typer(wiki_app, name="wiki")
+
+
+@wiki_app.command("doctor")
+def wiki_doctor(
+    path: str = typer.Option(
+        "wiki/wikis", "--path", "-p", help="Path to the wiki/wikis directory"
+    ),
+) -> None:
+    """Scan wiki for broken [[Wikilinks]] and orphan pages.
+
+    Validates that every [[PageName]] reference points to an existing wiki
+    page, and flags pages that are never referenced by any other page.
+    """
+    from ikki.wiki.doctor import run_doctor
+
+    report = run_doctor(Path(path))
+    typer.echo(report.summary())
+
+    if report.has_issues:
         raise SystemExit(1)
 
 

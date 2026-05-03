@@ -136,6 +136,39 @@ class TestPlaceholderCommands:
 
 
 # ---------------------------------------------------------------------------
+# Wiki doctor
+# ---------------------------------------------------------------------------
+
+class TestWikiDoctor:
+    """Tests for the `ikki wiki doctor` CLI command."""
+
+    def test_doctor_help(self, runner: CliRunner) -> None:
+        """wiki doctor --help shows usage."""
+        result = runner.invoke(app, ["wiki", "doctor", "--help"])
+        assert result.exit_code == 0
+        assert "Wikilinks" in result.output
+
+    def test_doctor_empty_wiki(self, runner: CliRunner, tmp_path: Path) -> None:
+        """wiki doctor on an empty wiki reports healthy."""
+        wiki_dir = tmp_path / "wiki" / "wikis"
+        wiki_dir.mkdir(parents=True)
+        result = runner.invoke(app, ["wiki", "doctor", "--path", str(wiki_dir)])
+        assert result.exit_code == 0
+        assert "healthy" in result.output.lower()
+
+    def test_doctor_broken_link(self, runner: CliRunner, tmp_path: Path) -> None:
+        """wiki doctor detects broken links and exits non-zero."""
+        wiki_dir = tmp_path / "wiki" / "wikis"
+        wiki_dir.mkdir(parents=True)
+        (wiki_dir / "page.md").write_text(
+            "---\ntitle: Page\n---\n\n# Page\n\nSee [[Gone Page]]."
+        )
+        result = runner.invoke(app, ["wiki", "doctor", "--path", str(wiki_dir)])
+        assert result.exit_code == 1
+        assert "Gone Page" in result.output
+
+
+# ---------------------------------------------------------------------------
 # Entry-point wrapper (run())
 # ---------------------------------------------------------------------------
 
